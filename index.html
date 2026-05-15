@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1a1a2e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="TrenoSveglia" />
+  <title>TrenoSveglia</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0d0d14;
+      --surface: #14141f;
+      --surface2: #1c1c2e;
+      --border: rgba(255,255,255,0.07);
+      --accent: #f5c518;
+      --accent2: #e8732a;
+      --text: #f0ede8;
+      --muted: #6b6b7a;
+      --green: #3dd68c;
+      --red: #ff5252;
+      --mono: 'DM Mono', monospace;
+      --display: 'Syne', sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--mono);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* Grain overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 1000;
+      opacity: 0.4;
+    }
+
+    /* Header */
+    header {
+      padding: 20px 24px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      background: rgba(13,13,20,0.92);
+      backdrop-filter: blur(12px);
+      z-index: 100;
+    }
+
+    .logo {
+      font-family: var(--display);
+      font-weight: 800;
+      font-size: 1.25rem;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .logo-dot {
+      width: 8px; height: 8px;
+      background: var(--accent);
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.8); }
+    }
+
+    .status-pill {
+      font-size: 0.65rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-pill.active { border-color: var(--green); color: var(--green); }
+    .status-pill.active .dot { background: var(--green); animation: pulse 1.5s infinite; }
+    .status-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+
+    /* Main */
+    main {
+      flex: 1;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      max-width: 480px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(245,197,24,0.3), transparent);
+    }
+
+    .card-label {
+      font-size: 0.6rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    /* Search input */
+    .search-wrap {
+      position: relative;
+    }
+
+    .search-input {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .search-input:focus {
+      border-color: var(--accent);
+    }
+
+    .search-input::placeholder { color: var(--muted); }
+
+    .suggestions {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0; right: 0;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      z-index: 50;
+      display: none;
+    }
+
+    .suggestions.open { display: block; }
+
+    .suggestion-item {
+      padding: 12px 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.85rem;
+      transition: background 0.15s;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .suggestion-item:last-child { border-bottom: none; }
+    .suggestion-item:hover, .suggestion-item.selected { background: rgba(245,197,24,0.08); }
+
+    .suggestion-icon { color: var(--accent); font-size: 0.8rem; }
+    .suggestion-region { color: var(--muted); font-size: 0.75rem; margin-left: auto; }
+
+    /* Destination selected */
+    .destination-selected {
+      display: none;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .destination-selected.show { display: flex; }
+
+    .dest-name {
+      font-family: var(--display);
+      font-weight: 700;
+      font-size: 1.4rem;
+      letter-spacing: -0.02em;
+      flex: 1;
+    }
+
+    .dest-clear {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 1rem;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.2s;
+    }
+
+    .dest-clear:hover { border-color: var(--red); color: var(--red); }
+
+    /* Alert time */
+    .alert-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .alert-label { flex: 1; font-size: 0.85rem; color: var(--text); }
+    .alert-sublabel { font-size: 0.72rem; color: var(--muted); display: block; margin-top: 2px; }
+
+    .time-control {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .time-btn {
+      width: 40px; height: 40px;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 1.1rem;
+      cursor: pointer;
+      transition: background 0.15s;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .time-btn:hover { background: rgba(255,255,255,0.06); }
+
+    .time-display {
+      font-family: var(--display);
+      font-weight: 700;
+      font-size: 1.1rem;
+      min-width: 50px;
+      text-align: center;
+      color: var(--accent);
+    }
+
+    /* GPS Status */
+    .gps-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.8rem;
+    }
+
+    .gps-icon { font-size: 1rem; }
+    .gps-text { flex: 1; }
+    .gps-coords { color: var(--muted); font-size: 0.7rem; margin-top: 2px; }
+
+    /* Train route visual */
+    .route-visual {
+      display: none;
+    }
+
+    .route-visual.show { display: block; }
+
+    .route-line {
+      position: relative;
+      padding: 8px 0;
+    }
+
+    .route-stops {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    .stop {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      position: relative;
+    }
+
+    .stop-indicator {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 20px;
+      flex-shrink: 0;
+    }
+
+    .stop-dot {
+      width: 12px; height: 12px;
+      border-radius: 50%;
+      background: var(--surface2);
+      border: 2px solid var(--muted);
+      z-index: 1;
+      transition: all 0.4s;
+    }
+
+    .stop-dot.passed { background: var(--accent); border-color: var(--accent); }
+    .stop-dot.current { background: var(--green); border-color: var(--green); box-shadow: 0 0 12px rgba(61,214,140,0.5); animation: pulse 1.5s infinite; }
+    .stop-dot.destination { background: transparent; border-color: var(--accent2); border-width: 3px; }
+
+    .stop-line {
+      width: 2px;
+      height: 32px;
+      background: var(--border);
+      margin: 0 auto;
+    }
+
+    .stop-line.passed { background: var(--accent); }
+
+    .stop-info { flex: 1; padding: 6px 0; }
+    .stop-name { font-size: 0.85rem; font-weight: 500; }
+    .stop-name.passed { color: var(--muted); }
+    .stop-name.current { color: var(--green); }
+    .stop-name.destination { color: var(--accent2); font-family: var(--display); font-weight: 700; }
+    .stop-time { font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+    .stop-distance { font-size: 0.7rem; color: var(--muted); text-align: right; }
+
+    /* Progress bar */
+    .progress-wrap {
+      background: var(--surface2);
+      border-radius: 4px;
+      height: 4px;
+      overflow: hidden;
+      margin: 4px 0 12px;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 4px;
+      transition: width 1s ease;
+      width: 0%;
+    }
+
+    /* CTA Button */
+    .btn-start {
+      width: 100%;
+      padding: 18px;
+      background: var(--accent);
+      color: #0d0d14;
+      border: none;
+      border-radius: 14px;
+      font-family: var(--display);
+      font-weight: 700;
+      font-size: 1rem;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-start:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(245,197,24,0.25); }
+    .btn-start:active { transform: translateY(0); }
+    .btn-start:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+
+    .btn-stop {
+      width: 100%;
+      padding: 18px;
+      background: transparent;
+      color: var(--red);
+      border: 1px solid var(--red);
+      border-radius: 14px;
+      font-family: var(--display);
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: none;
+    }
+
+    .btn-stop.show { display: block; }
+    .btn-stop:hover { background: rgba(255,82,82,0.1); }
+
+    /* Alert banner */
+    .alert-banner {
+      display: none;
+      background: linear-gradient(135deg, var(--accent2), #c0392b);
+      border-radius: 14px;
+      padding: 20px;
+      text-align: center;
+      animation: slideIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .alert-banner.show { display: block; }
+
+    @keyframes slideIn {
+      from { transform: translateY(-20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .alert-emoji { font-size: 2rem; margin-bottom: 8px; }
+    .alert-title { font-family: var(--display); font-weight: 800; font-size: 1.3rem; margin-bottom: 4px; }
+    .alert-sub { font-size: 0.8rem; opacity: 0.8; }
+
+    /* Notification permission banner */
+    .notif-banner {
+      background: var(--surface);
+      border: 1px solid rgba(245,197,24,0.3);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+
+    .notif-banner:hover { border-color: var(--accent); }
+    .notif-icon { font-size: 1.2rem; }
+    .notif-text { flex: 1; }
+    .notif-text b { display: block; margin-bottom: 2px; font-size: 0.82rem; }
+    .notif-text span { color: var(--muted); }
+    .notif-cta { color: var(--accent); font-size: 0.75rem; white-space: nowrap; }
+
+    /* Distance info */
+    .dist-card {
+      display: none;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .dist-card.show { display: grid; }
+
+    .dist-item {
+      background: var(--surface2);
+      border-radius: 10px;
+      padding: 14px;
+    }
+
+    .dist-value {
+      font-family: var(--display);
+      font-weight: 700;
+      font-size: 1.5rem;
+      color: var(--accent);
+      letter-spacing: -0.02em;
+    }
+
+    .dist-unit { font-size: 0.7rem; color: var(--muted); }
+    .dist-label { font-size: 0.65rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
+
+    /* Footer */
+    footer {
+      text-align: center;
+      padding: 16px 24px 32px;
+      font-size: 0.65rem;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    TrenoSveglia
+  </div>
+  <div class="status-pill" id="statusPill">
+    <div class="dot"></div>
+    <span id="statusText">In attesa</span>
+  </div>
+</header>
+
+<main>
+
+  <!-- Notifica permesso -->
+  <div class="notif-banner" id="notifBanner" onclick="requestNotifications()">
+    <div class="notif-icon">🔔</div>
+    <div class="notif-text">
+      <b>Abilita notifiche</b>
+      <span>Per ricevere l'avviso anche con lo schermo spento</span>
+    </div>
+    <div class="notif-cta">Abilita →</div>
+  </div>
+
+  <!-- Alert arrivo -->
+  <div class="alert-banner" id="alertBanner">
+    <div class="alert-emoji">🚨</div>
+    <div class="alert-title" id="alertTitle">Stai per arrivare!</div>
+    <div class="alert-sub" id="alertSub">Preparati a scendere</div>
+  </div>
+
+  <!-- Selezione destinazione -->
+  <div class="card">
+    <div class="card-label">📍 Destinazione</div>
+
+    <div class="search-wrap" id="searchWrap">
+      <input
+        class="search-input"
+        id="stationInput"
+        type="text"
+        placeholder="Cerca stazione..."
+        autocomplete="off"
+        oninput="filterStations(this.value)"
+        onfocus="showSuggestions()"
+      />
+      <div class="suggestions" id="suggestions"></div>
+    </div>
+
+    <div class="destination-selected" id="destSelected">
+      <span style="font-size:1.4rem">🏁</span>
+      <div class="dest-name" id="destName">—</div>
+      <button class="dest-clear" onclick="clearDestination()">✕</button>
+    </div>
+  </div>
+
+  <!-- Avviso anticipato -->
+  <div class="card">
+    <div class="card-label">⏱ Avviso anticipato</div>
+    <div class="alert-row">
+      <div class="alert-label">
+        Avvisami
+        <span class="alert-sublabel">minuti prima dell'arrivo</span>
+      </div>
+      <div class="time-control">
+        <button class="time-btn" onclick="changeTime(-1)">−</button>
+        <div class="time-display" id="timeDisplay">10</div>
+        <button class="time-btn" onclick="changeTime(1)">+</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GPS Status -->
+  <div class="card">
+    <div class="card-label">📡 Posizione GPS</div>
+    <div class="gps-row">
+      <div class="gps-icon" id="gpsIcon">⏳</div>
+      <div>
+        <div class="gps-text" id="gpsText">In attesa di geolocalizzazione...</div>
+        <div class="gps-coords" id="gpsCoordsText"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Distanza info -->
+  <div class="dist-card" id="distCard">
+    <div class="dist-item">
+      <div class="dist-value" id="distValue">—</div>
+      <div class="dist-unit">km</div>
+      <div class="dist-label">Distanza</div>
+    </div>
+    <div class="dist-item">
+      <div class="dist-value" id="etaValue">—</div>
+      <div class="dist-unit">min</div>
+      <div class="dist-label">Tempo stimato</div>
+    </div>
+  </div>
+
+  <!-- Percorso -->
+  <div class="card route-visual" id="routeVisual">
+    <div class="card-label">🚆 Percorso stimato</div>
+    <div class="progress-wrap">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+    <div class="route-stops" id="routeStops"></div>
+  </div>
+
+  <!-- Bottoni -->
+  <button class="btn-start" id="btnStart" onclick="startTracking()" disabled>
+    🚆 Inizia monitoraggio
+  </button>
+
+  <button class="btn-stop show" id="btnStop" onclick="stopTracking()" style="display:none">
+    ⏹ Ferma monitoraggio
+  </button>
+
+</main>
+
+<footer>TrenoSveglia · GPS locale · Nessun dato inviato</footer>
+
+<script>
+// ---- STAZIONI ITALIANE (campione rappresentativo) ----
+const STAZIONI = [
+  { name: "Roma Termini", region: "Lazio", lat: 41.9009, lng: 12.5011 },
+  { name: "Roma Tiburtina", region: "Lazio", lat: 41.9097, lng: 12.5326 },
+  { name: "Roma Ostiense", region: "Lazio", lat: 41.8713, lng: 12.4791 },
+  { name: "Milano Centrale", region: "Lombardia", lat: 45.4862, lng: 9.2045 },
+  { name: "Milano Porta Garibaldi", region: "Lombardia", lat: 45.4852, lng: 9.1869 },
+  { name: "Milano Cadorna", region: "Lombardia", lat: 45.4665, lng: 9.1778 },
+  { name: "Napoli Centrale", region: "Campania", lat: 40.8518, lng: 14.2729 },
+  { name: "Napoli Afragola", region: "Campania", lat: 40.9248, lng: 14.3132 },
+  { name: "Torino Porta Nuova", region: "Piemonte", lat: 45.0629, lng: 7.6782 },
+  { name: "Torino Porta Susa", region: "Piemonte", lat: 45.0715, lng: 7.6616 },
+  { name: "Firenze SMN", region: "Toscana", lat: 43.7762, lng: 11.2482 },
+  { name: "Firenze Rifredi", region: "Toscana", lat: 43.7983, lng: 11.2272 },
+  { name: "Bologna Centrale", region: "Emilia-Romagna", lat: 44.5063, lng: 11.3435 },
+  { name: "Bologna Av Mediopadana", region: "Emilia-Romagna", lat: 44.6552, lng: 10.6418 },
+  { name: "Venezia Santa Lucia", region: "Veneto", lat: 45.4408, lng: 12.3193 },
+  { name: "Venezia Mestre", region: "Veneto", lat: 45.4791, lng: 12.2351 },
+  { name: "Genova Brignole", region: "Liguria", lat: 44.4047, lng: 8.9472 },
+  { name: "Genova Piazza Principe", region: "Liguria", lat: 44.4155, lng: 8.9235 },
+  { name: "Bari Centrale", region: "Puglia", lat: 41.1162, lng: 16.8698 },
+  { name: "Palermo Centrale", region: "Sicilia", lat: 38.1113, lng: 13.3616 },
+  { name: "Catania Centrale", region: "Sicilia", lat: 37.5024, lng: 15.0871 },
+  { name: "Cagliari", region: "Sardegna", lat: 39.2238, lng: 9.1217 },
+  { name: "Verona Porta Nuova", region: "Veneto", lat: 45.4292, lng: 10.9823 },
+  { name: "Padova", region: "Veneto", lat: 45.4113, lng: 11.8811 },
+  { name: "Trieste Centrale", region: "Friuli-VG", lat: 45.6593, lng: 13.7683 },
+  { name: "Udine", region: "Friuli-VG", lat: 46.0631, lng: 13.2290 },
+  { name: "Brescia", region: "Lombardia", lat: 45.5272, lng: 10.2116 },
+  { name: "Bergamo", region: "Lombardia", lat: 45.6945, lng: 9.6710 },
+  { name: "Monza", region: "Lombardia", lat: 45.5854, lng: 9.2752 },
+  { name: "Pavia", region: "Lombardia", lat: 45.1875, lng: 9.1528 },
+  { name: "Cremona", region: "Lombardia", lat: 45.1328, lng: 10.0196 },
+  { name: "Mantova", region: "Lombardia", lat: 45.1563, lng: 10.7906 },
+  { name: "Varese", region: "Lombardia", lat: 45.8200, lng: 8.8250 },
+  { name: "Como San Giovanni", region: "Lombardia", lat: 45.7880, lng: 9.0820 },
+  { name: "Pisa Centrale", region: "Toscana", lat: 43.7089, lng: 10.3962 },
+  { name: "Livorno Centrale", region: "Toscana", lat: 43.5519, lng: 10.3115 },
+  { name: "Siena", region: "Toscana", lat: 43.3178, lng: 11.3281 },
+  { name: "Arezzo", region: "Toscana", lat: 43.4698, lng: 11.8843 },
+  { name: "Perugia", region: "Umbria", lat: 43.1058, lng: 12.3885 },
+  { name: "Ancona", region: "Marche", lat: 43.6167, lng: 13.5046 },
+  { name: "Pescara Centrale", region: "Abruzzo", lat: 42.4644, lng: 14.2173 },
+  { name: "L'Aquila", region: "Abruzzo", lat: 42.3511, lng: 13.3992 },
+  { name: "Campobasso", region: "Molise", lat: 41.5602, lng: 14.6556 },
+  { name: "Potenza Centrale", region: "Basilicata", lat: 40.6379, lng: 15.8058 },
+  { name: "Reggio Calabria Centrale", region: "Calabria", lat: 38.1045, lng: 15.6400 },
+  { name: "Cosenza", region: "Calabria", lat: 39.2917, lng: 16.2481 },
+  { name: "Salerno", region: "Campania", lat: 40.6787, lng: 14.7646 },
+  { name: "Caserta", region: "Campania", lat: 41.0672, lng: 14.3321 },
+  { name: "Foggia", region: "Puglia", lat: 41.4591, lng: 15.5479 },
+  { name: "Lecce", region: "Puglia", lat: 40.3530, lng: 18.1740 },
+  { name: "Taranto", region: "Puglia", lat: 40.4745, lng: 17.2391 },
+  { name: "Brindisi", region: "Puglia", lat: 40.6350, lng: 17.9380 },
+  { name: "Messina Centrale", region: "Sicilia", lat: 38.1938, lng: 15.5497 },
+  { name: "Agrigento Centrale", region: "Sicilia", lat: 37.3072, lng: 13.5866 },
+  { name: "Trapani", region: "Sicilia", lat: 38.0165, lng: 12.5369 },
+  { name: "Reggio Emilia Av Mediopadana", region: "Emilia-Romagna", lat: 44.6552, lng: 10.6418 },
+  { name: "Parma", region: "Emilia-Romagna", lat: 44.7965, lng: 10.3286 },
+  { name: "Modena", region: "Emilia-Romagna", lat: 44.6467, lng: 10.9239 },
+  { name: "Ferrara", region: "Emilia-Romagna", lat: 44.8383, lng: 11.6163 },
+  { name: "Ravenna", region: "Emilia-Romagna", lat: 44.4178, lng: 12.2003 },
+  { name: "Rimini", region: "Emilia-Romagna", lat: 44.0605, lng: 12.5696 },
+  { name: "La Spezia Centrale", region: "Liguria", lat: 44.1033, lng: 9.8257 },
+  { name: "Savona", region: "Liguria", lat: 44.3070, lng: 8.4791 },
+  { name: "Alessandria", region: "Piemonte", lat: 44.9123, lng: 8.6151 },
+  { name: "Asti", region: "Piemonte", lat: 44.8993, lng: 8.2072 },
+  { name: "Novara", region: "Piemonte", lat: 45.4485, lng: 8.6220 },
+  { name: "Cuneo", region: "Piemonte", lat: 44.3911, lng: 7.5467 },
+  { name: "Aosta", region: "Valle d'Aosta", lat: 45.7369, lng: 7.3135 },
+  { name: "Trento", region: "Trentino-AA", lat: 46.0735, lng: 11.1217 },
+  { name: "Bolzano/Bozen", region: "Trentino-AA", lat: 46.4979, lng: 11.3548 },
+  { name: "Vicenza", region: "Veneto", lat: 45.5455, lng: 11.5354 },
+  { name: "Treviso Centrale", region: "Veneto", lat: 45.6711, lng: 12.2439 },
+  { name: "Belluno", region: "Veneto", lat: 46.1400, lng: 12.2159 },
+];
+
+// ---- STATE ----
+let selectedStation = null;
+let alertMinutes = 10;
+let userLat = null;
+let userLng = null;
+let watchId = null;
+let tracking = false;
+let alertFired = false;
+let notifGranted = false;
+let routeStops = [];
+
+// ---- INIT ----
+window.addEventListener('click', (e) => {
+  if (!e.target.closest('#searchWrap')) hideSuggestions();
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  checkNotificationStatus();
+  startGPS();
+});
+
+function checkNotificationStatus() {
+  if (!('Notification' in window)) {
+    document.getElementById('notifBanner').style.display = 'none';
+    return;
+  }
+  if (Notification.permission === 'granted') {
+    notifGranted = true;
+    document.getElementById('notifBanner').style.display = 'none';
+  }
+}
+
+function requestNotifications() {
+  if (!('Notification' in window)) return;
+  Notification.requestPermission().then(p => {
+    if (p === 'granted') {
+      notifGranted = true;
+      document.getElementById('notifBanner').style.display = 'none';
+    }
+  });
+}
+
+// ---- GPS ----
+function startGPS() {
+  if (!navigator.geolocation) {
+    setGPSStatus('❌', 'GPS non supportato dal browser');
+    return;
+  }
+  setGPSStatus('⏳', 'Ricerca segnale GPS...');
+  watchId = navigator.geolocation.watchPosition(onPosition, onGPSError, {
+    enableHighAccuracy: true,
+    maximumAge: 5000,
+    timeout: 15000
+  });
+}
+
+function onPosition(pos) {
+  userLat = pos.coords.latitude;
+  userLng = pos.coords.longitude;
+  const acc = Math.round(pos.coords.accuracy);
+  setGPSStatus('✅', `Segnale GPS acquisito (±${acc}m)`, `${userLat.toFixed(5)}, ${userLng.toFixed(5)}`);
+  checkStartReady();
+  if (tracking) updateTracking();
+}
+
+function onGPSError(err) {
+  setGPSStatus('⚠️', 'GPS non disponibile – verifica permessi');
+}
+
+function setGPSStatus(icon, text, coords = '') {
+  document.getElementById('gpsIcon').textContent = icon;
+  document.getElementById('gpsText').textContent = text;
+  document.getElementById('gpsCoordsText').textContent = coords;
+}
+
+// ---- STAZIONI ----
+function filterStations(q) {
+  const box = document.getElementById('suggestions');
+  if (!q.trim()) { hideSuggestions(); return; }
+  const results = STAZIONI.filter(s =>
+    s.name.toLowerCase().includes(q.toLowerCase())
+  ).slice(0, 7);
+
+  box.innerHTML = results.map((s, i) => `
+    <div class="suggestion-item" onclick="selectStation(${STAZIONI.indexOf(s)})">
+      <span class="suggestion-icon">🚉</span>
+      <span>${highlight(s.name, q)}</span>
+      <span class="suggestion-region">${s.region}</span>
+    </div>
+  `).join('');
+
+  box.classList.add('open');
+}
+
+function highlight(name, q) {
+  const idx = name.toLowerCase().indexOf(q.toLowerCase());
+  if (idx < 0) return name;
+  return name.slice(0, idx) +
+    `<b style="color:var(--accent)">${name.slice(idx, idx + q.length)}</b>` +
+    name.slice(idx + q.length);
+}
+
+function showSuggestions() {
+  const q = document.getElementById('stationInput').value;
+  if (q) filterStations(q);
+}
+
+function hideSuggestions() {
+  document.getElementById('suggestions').classList.remove('open');
+}
+
+function selectStation(idx) {
+  selectedStation = STAZIONI[idx];
+  hideSuggestions();
+  document.getElementById('searchWrap').style.display = 'none';
+  document.getElementById('destSelected').classList.add('show');
+  document.getElementById('destName').textContent = selectedStation.name;
+  buildRoute();
+  checkStartReady();
+}
+
+function clearDestination() {
+  selectedStation = null;
+  document.getElementById('searchWrap').style.display = 'block';
+  document.getElementById('stationInput').value = '';
+  document.getElementById('destSelected').classList.remove('show');
+  document.getElementById('routeVisual').classList.remove('show');
+  document.getElementById('distCard').classList.remove('show');
+  document.getElementById('btnStart').disabled = true;
+  routeStops = [];
+}
+
+// ---- ROUTE BUILDER (simulato) ----
+function buildRoute() {
+  if (!selectedStation || !userLat) return;
+
+  // Trova stazioni intermedie simulate per il percorso
+  const dist = haversine(userLat, userLng, selectedStation.lat, selectedStation.lng);
+
+  // Crea tappe simulate proporzionali alla distanza
+  const numStops = Math.max(2, Math.min(6, Math.floor(dist / 80)));
+  routeStops = [];
+
+  routeStops.push({ name: "Posizione attuale", type: 'current', passed: false });
+
+  // Stazioni intermedie (le più vicine al percorso)
+  const intermediate = STAZIONI
+    .filter(s => s.name !== selectedStation.name)
+    .map(s => ({
+      ...s,
+      d: haversine(userLat, userLng, s.lat, s.lng) +
+         haversine(s.lat, s.lng, selectedStation.lat, selectedStation.lng) - dist
+    }))
+    .filter(s => s.d < dist * 0.4)
+    .sort((a, b) =>
+      haversine(userLat, userLng, a.lat, a.lng) -
+      haversine(userLat, userLng, b.lat, b.lng)
+    )
+    .slice(0, numStops - 1);
+
+  intermediate.forEach(s => routeStops.push({ name: s.name, type: 'stop', passed: false, lat: s.lat, lng: s.lng }));
+  routeStops.push({ name: selectedStation.name, type: 'destination', passed: false });
+
+  renderRoute();
+}
+
+function renderRoute() {
+  const container = document.getElementById('routeStops');
+  container.innerHTML = routeStops.map((stop, i) => {
+    const isLast = i === routeStops.length - 1;
+    const dotClass = stop.type === 'current' ? 'current' :
+                     stop.type === 'destination' ? 'destination' :
+                     stop.passed ? 'passed' : '';
+    const nameClass = stop.type === 'current' ? 'current' :
+                      stop.type === 'destination' ? 'destination' :
+                      stop.passed ? 'passed' : '';
+    return `
+      <div class="stop">
+        <div class="stop-indicator">
+          <div class="stop-dot ${dotClass}"></div>
+          ${!isLast ? `<div class="stop-line ${stop.passed ? 'passed' : ''}"></div>` : ''}
+        </div>
+        <div class="stop-info">
+          <div class="stop-name ${nameClass}">${stop.name}</div>
+          ${stop.type === 'destination' ? '<div class="stop-time">Destinazione</div>' : ''}
+          ${stop.type === 'current' ? '<div class="stop-time">Sei qui</div>' : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  document.getElementById('routeVisual').classList.add('show');
+}
+
+// ---- TRACKING ----
+function checkStartReady() {
+  const ready = selectedStation && userLat !== null;
+  document.getElementById('btnStart').disabled = !ready;
+}
+
+function startTracking() {
+  if (!selectedStation || !userLat) return;
+  tracking = true;
+  alertFired = false;
+
+  document.getElementById('btnStart').style.display = 'none';
+  document.getElementById('btnStop').style.display = 'block';
+  document.getElementById('distCard').classList.add('show');
+
+  const pill = document.getElementById('statusPill');
+  pill.classList.add('active');
+  document.getElementById('statusText').textContent = 'Monitoraggio';
+
+  updateTracking();
+}
+
+function stopTracking() {
+  tracking = false;
+  document.getElementById('btnStart').style.display = 'flex';
+  document.getElementById('btnStop').style.display = 'none';
+  document.getElementById('distCard').classList.remove('show');
+  document.getElementById('alertBanner').classList.remove('show');
+
+  const pill = document.getElementById('statusPill');
+  pill.classList.remove('active');
+  document.getElementById('statusText').textContent = 'In attesa';
+
+  document.getElementById('progressBar').style.width = '0%';
+}
+
+function updateTracking() {
+  if (!tracking || !userLat || !selectedStation) return;
+
+  const dist = haversine(userLat, userLng, selectedStation.lat, selectedStation.lng);
+  const distKm = dist.toFixed(1);
+
+  // Velocità media treno ~100km/h → ETA in minuti
+  const etaMin = Math.round((dist / 100) * 60);
+
+  document.getElementById('distValue').textContent = distKm;
+  document.getElementById('etaValue').textContent = etaMin > 0 ? etaMin : '<1';
+
+  // Progress (basato su distanza iniziale)
+  if (!window._initDist) window._initDist = dist;
+  const progress = Math.min(100, Math.max(0, ((window._initDist - dist) / window._initDist) * 100));
+  document.getElementById('progressBar').style.width = progress + '%';
+
+  // Aggiorna route stops
+  updateRouteProgress(progress);
+
+  // Check alert
+  if (!alertFired && etaMin <= alertMinutes && dist > 0.5) {
+    fireAlert(distKm, etaMin);
+  }
+
+  // Arrived
+  if (dist < 0.5) {
+    fireArrived();
+  }
+}
+
+function updateRouteProgress(progress) {
+  if (routeStops.length < 2) return;
+  const threshold = progress / 100;
+  const passedCount = Math.floor(threshold * (routeStops.length - 2));
+
+  routeStops.forEach((s, i) => {
+    if (i > 0 && i <= passedCount && s.type === 'stop') {
+      s.passed = true;
+    }
+  });
+  renderRoute();
+}
+
+function fireAlert(distKm, etaMin) {
+  alertFired = true;
+
+  const banner = document.getElementById('alertBanner');
+  document.getElementById('alertTitle').textContent = `Arrivo tra ~${etaMin} min!`;
+  document.getElementById('alertSub').textContent = `${selectedStation.name} · ${distKm} km`;
+  banner.classList.add('show');
+  banner.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  if (notifGranted) {
+    new Notification('🚆 TrenoSveglia', {
+      body: `Stai per arrivare a ${selectedStation.name} (≈${etaMin} min)`,
+      icon: 'icon-192.png',
+      badge: 'icon-192.png',
+      vibrate: [200, 100, 200]
+    });
+  }
+
+  // Vibrazione
+  if (navigator.vibrate) navigator.vibrate([300, 100, 300, 100, 300]);
+}
+
+function fireArrived() {
+  tracking = false;
+  const banner = document.getElementById('alertBanner');
+  document.getElementById('alertTitle').textContent = '🎉 Sei arrivato!';
+  document.getElementById('alertSub').textContent = `Benvenuto a ${selectedStation.name}`;
+  banner.classList.add('show');
+  document.getElementById('btnStop').style.display = 'none';
+  document.getElementById('btnStart').style.display = 'flex';
+
+  if (notifGranted) {
+    new Notification('✅ TrenoSveglia', {
+      body: `Sei arrivato a ${selectedStation.name}!`,
+      icon: 'icon-192.png'
+    });
+  }
+  if (navigator.vibrate) navigator.vibrate([500, 200, 500]);
+  window._initDist = null;
+}
+
+// ---- TEMPO AVVISO ----
+function changeTime(delta) {
+  alertMinutes = Math.max(1, Math.min(60, alertMinutes + delta));
+  document.getElementById('timeDisplay').textContent = alertMinutes;
+}
+
+// ---- UTILS ----
+function haversine(lat1, lng1, lat2, lng2) {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(dLat/2)**2 +
+    Math.cos(lat1 * Math.PI/180) * Math.cos(lat2 * Math.PI/180) * Math.sin(dLng/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+</script>
+
+</body>
+</html>
